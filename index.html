@@ -7,7 +7,7 @@
 <style>
   :root{
     --bg:#0b0f0c; --card:#131a15; --line:#233028; --tx:#e8f0ea; --mut:#8fa596;
-    --grn:#22c55e; --grn2:#16a34a; --red:#f87171;
+    --grn:#22c55e; --grn2:#16a34a; --red:#f87171; --grey:#9ca3af;
   }
   *{box-sizing:border-box; margin:0; padding:0;}
   body{background:var(--bg); color:var(--tx); font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif; padding:20px 14px 48px;}
@@ -40,30 +40,36 @@
   .row{display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;}
   .hint{font-size:12px; color:var(--mut); margin-top:8px; line-height:1.6;}
   details summary{cursor:pointer; color:var(--mut); font-size:13px;}
+  .legend{font-size:12px; color:var(--mut); margin-top:6px;}
+  .legend i{display:inline-block; width:18px; height:3px; vertical-align:middle; margin:0 6px 0 12px;}
 </style>
 </head>
 <body>
 <div class="wrap">
   <h1>X 创作者收益 · 曝光计算器</h1>
-  <p class="sub">追踪「90 天内 50 万次认证用户主页时间线曝光」这道门槛：每日增量、剩余缺口、所需日均、预计达标日。</p>
+  <p class="sub">同时记录两个数：<b>初始曝光</b>（分析页的总曝光）和<b>有效曝光</b>（资格页的认证主页时间线曝光），并算出<b>转化率 = 有效 ÷ 初始</b>——看清你 100 次曝光里到底有几次算数。</p>
 
   <div class="card">
+    <div style="font-size:13px;color:var(--mut)">有效曝光</div>
     <div class="big"><span id="cur">0</span> <small>/ <span id="goalLbl">500,000</span></small></div>
     <div class="bar"><i id="barFill"></i></div>
     <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--mut)">
       <span>进度 <b id="pct" style="color:var(--tx)">0%</b></span>
+      <span>初始曝光 <b id="curTotal" style="color:var(--tx)">—</b></span>
       <span>还差 <b id="remain" style="color:var(--tx)">—</b></span>
     </div>
   </div>
 
   <div class="card">
     <div class="grid">
-      <div class="stat"><span>今日增量</span><b id="todayInc">—</b></div>
-      <div class="stat"><span>近 7 天日均增量</span><b id="avg7">—</b></div>
+      <div class="stat"><span>转化率（有效 ÷ 初始）</span><b id="convRate">—</b></div>
+      <div class="stat"><span>今日有效增量</span><b id="todayInc">—</b></div>
+      <div class="stat"><span>近 7 天有效日均增量</span><b id="avg7">—</b></div>
       <div class="stat"><span>达标所需日均（剩余窗口）</span><b id="needDaily">—</b></div>
       <div class="stat"><span>按当前速度预计达标</span><b id="eta">—</b></div>
+      <div class="stat"><span>近 7 天平均转化率</span><b id="convAvg">—</b></div>
     </div>
-    <p class="hint">口径提醒：这道门槛只统计<b>原创帖子</b>被<b>认证用户</b>在<b>主页时间线</b>看到的曝光，回复不计入。</p>
+    <p class="hint">口径提醒：门槛只认<b>有效曝光</b>——原创帖被认证用户在主页时间线看到的次数，回复不计入。转化率低，通常说明流量里路人太多、认证用户太少，或回复占比太高。</p>
   </div>
 
   <div class="card">
@@ -72,7 +78,8 @@
   </div>
 
   <div class="card">
-    <h3 style="margin-bottom:10px">累计曝光走势</h3>
+    <h3>累计曝光走势</h3>
+    <div class="legend">初始曝光<i style="background:#9ca3af"></i> 有效曝光<i style="background:#22c55e"></i></div>
     <canvas id="chart" width="700" height="180"></canvas>
   </div>
 
@@ -80,11 +87,12 @@
     <h3 style="margin-bottom:10px">记一笔</h3>
     <form id="addForm">
       <input type="date" id="fDate" required>
-      <input type="number" id="fVal" min="0" step="1" placeholder="当日累计曝光" required>
+      <input type="number" id="fTotal" min="0" step="1" placeholder="当日累计初始曝光" required>
+      <input type="number" id="fVal" min="0" step="1" placeholder="当日累计有效曝光" required>
       <button type="submit">添加</button>
     </form>
     <table>
-      <thead><tr><th>日期</th><th>累计曝光</th><th>当日增量</th><th></th></tr></thead>
+      <thead><tr><th>日期</th><th>初始曝光</th><th>有效曝光</th><th>转化率</th><th>有效增量</th><th></th></tr></thead>
       <tbody id="rows"></tbody>
     </table>
     <div class="row">
@@ -98,12 +106,12 @@
         <input type="date" id="setStart">
         <button id="saveSet" type="button">保存设置</button>
       </div>
-      <p class="hint">窗口长度固定 90 天。所需日均 = 剩余缺口 ÷ 窗口剩余天数。</p>
+      <p class="hint">窗口长度固定 90 天。所需日均 = 有效曝光剩余缺口 ÷ 窗口剩余天数。</p>
     </details>
   </div>
 
   <p class="hint">数据只保存在你自己的浏览器里（localStorage），不上传任何服务器。示例数据为演示用，可在「清空重填」后录入你自己的数字。</p>
-  <p class="hint" style="margin-top:14px">作者：kkoneoon（Joker小大王） · MIT 开源</p>
+  <p class="hint" style="margin-top:14px">作者：kkoneoon（Joker小大王） · MIT 开源 · v1.1</p>
 </div>
 
 <script>
@@ -114,33 +122,49 @@ const GATES = [
   ["认证粉丝 ≥ 500", "关注你的认证用户数量"],
   ["90 天曝光 ≥ 50 万", "仅原创帖 · 认证用户 · 主页时间线"]
 ];
-// 演示用示例数据（非真实记录）
+// 演示用示例数据（非真实记录）：total=初始曝光，value=有效曝光
 const DEMO = [
-  {date:"2026-01-01", value:1200},
-  {date:"2026-01-02", value:2100},
-  {date:"2026-01-03", value:3500},
-  {date:"2026-01-04", value:4700}
+  {date:"2026-01-01", total:5200,  value:1200},
+  {date:"2026-01-02", total:8900,  value:2100},
+  {date:"2026-01-03", total:14600, value:3500},
+  {date:"2026-01-04", total:19800, value:4700}
 ];
 let S = load();
 function load(){
-  try{ const s = JSON.parse(localStorage.getItem(KEY)); if(s) return s; }catch(e){}
+  try{
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if(s){
+      // v1.0 旧数据兼容：没有 total 的记录，用有效曝光兜底
+      s.records = (s.records||[]).map(r => ({date:r.date, total:(r.total ?? r.value), value:r.value}));
+      return s;
+    }
+  }catch(e){}
   return {goal:500000, start: DEMO[0].date, gates:[true,true,true,false], records: DEMO.slice()};
 }
 function save(){ localStorage.setItem(KEY, JSON.stringify(S)); }
 const fmt = n => Math.round(n).toLocaleString("en-US");
 const $ = id => document.getElementById(id);
+const conv = r => r.total > 0 ? r.value / r.total * 100 : null;
 
 function render(){
   const recs = S.records.slice().sort((a,b)=> a.date < b.date ? -1 : 1);
-  const cur = recs.length ? recs[recs.length-1].value : 0;
+  const lastRec = recs.length ? recs[recs.length-1] : null;
+  const cur = lastRec ? lastRec.value : 0;
   $("cur").textContent = fmt(cur);
+  $("curTotal").textContent = lastRec ? fmt(lastRec.total) : "—";
   $("goalLbl").textContent = fmt(S.goal);
   const pct = S.goal ? cur / S.goal * 100 : 0;
   $("pct").textContent = pct.toFixed(2) + "%";
   $("barFill").style.width = Math.min(100, pct) + "%";
   $("remain").textContent = fmt(Math.max(0, S.goal - cur));
 
-  // increments
+  // conversion
+  const cNow = lastRec ? conv(lastRec) : null;
+  $("convRate").textContent = cNow===null ? "—" : cNow.toFixed(1) + "%";
+  const cRecent = recs.slice(-7).map(conv).filter(x=>x!==null);
+  $("convAvg").textContent = cRecent.length ? (cRecent.reduce((s,x)=>s+x,0)/cRecent.length).toFixed(1) + "%" : "—";
+
+  // effective increments
   const incs = recs.map((r,i)=> ({date:r.date, inc: i===0 ? null : r.value - recs[i-1].value}));
   const last = incs.length ? incs[incs.length-1].inc : null;
   $("todayInc").textContent = last===null ? "—" : (last>=0?"+":"") + fmt(last);
@@ -149,7 +173,7 @@ function render(){
   const avg7 = recent.length ? recent.reduce((s,x)=>s+x.inc,0)/recent.length : null;
   $("avg7").textContent = avg7===null ? "—" : fmt(avg7);
 
-  // window math
+  // window math (based on effective impressions)
   const start = new Date(S.start + "T00:00:00");
   const today = new Date(); today.setHours(0,0,0,0);
   const dayMs = 86400000;
@@ -172,7 +196,9 @@ function render(){
   $("rows").innerHTML = recs.slice().reverse().map((r)=>{
     const i = recs.indexOf(r);
     const inc = i===0 ? null : r.value - recs[i-1].value;
-    return `<tr><td>${r.date}</td><td>${fmt(r.value)}</td>
+    const cv = conv(r);
+    return `<tr><td>${r.date}</td><td>${fmt(r.total)}</td><td>${fmt(r.value)}</td>
+      <td>${cv===null?"—":cv.toFixed(1)+"%"}</td>
       <td class="${inc===null?"":(inc>=0?"pos":"neg")}">${inc===null?"—":(inc>=0?"+":"")+fmt(inc)}</td>
       <td><a href="#" data-del="${r.date}" style="color:var(--mut)">删除</a></td></tr>`;
   }).join("");
@@ -189,29 +215,29 @@ function drawChart(recs){
   const c = $("chart"), ctx = c.getContext("2d");
   ctx.clearRect(0,0,c.width,c.height);
   if(recs.length < 2){ ctx.fillStyle = "#8fa596"; ctx.font = "14px system-ui"; ctx.fillText("再记一天就有走势图了", 16, 30); return; }
-  const max = Math.max(S.goal, ...recs.map(r=>r.value)) * 1.05;
+  const max = Math.max(...recs.map(r=>r.total)) * 1.05;
   const X = i => 30 + i * (c.width-50) / (recs.length-1);
   const Y = v => c.height - 24 - (v/max) * (c.height-44);
-  // goal line
-  ctx.strokeStyle = "#3a4a3f"; ctx.setLineDash([5,5]);
-  ctx.beginPath(); ctx.moveTo(30, Y(S.goal)); ctx.lineTo(c.width-20, Y(S.goal)); ctx.stroke();
-  ctx.setLineDash([]); ctx.fillStyle = "#8fa596"; ctx.font = "12px system-ui";
-  ctx.fillText("目标 " + fmt(S.goal), 34, Y(S.goal) - 6);
-  // line
-  ctx.strokeStyle = "#22c55e"; ctx.lineWidth = 2.5; ctx.beginPath();
-  recs.forEach((r,i)=> i===0 ? ctx.moveTo(X(i), Y(r.value)) : ctx.lineTo(X(i), Y(r.value)));
-  ctx.stroke();
-  ctx.fillStyle = "#22c55e";
-  recs.forEach((r,i)=>{ ctx.beginPath(); ctx.arc(X(i), Y(r.value), 3.5, 0, 7); ctx.fill(); });
+  function line(key, color){
+    ctx.strokeStyle = color; ctx.lineWidth = 2.5; ctx.beginPath();
+    recs.forEach((r,i)=> i===0 ? ctx.moveTo(X(i), Y(r[key])) : ctx.lineTo(X(i), Y(r[key])));
+    ctx.stroke();
+    ctx.fillStyle = color;
+    recs.forEach((r,i)=>{ ctx.beginPath(); ctx.arc(X(i), Y(r[key]), 3.5, 0, 7); ctx.fill(); });
+  }
+  line("total", "#9ca3af");
+  line("value", "#22c55e");
 }
 
 $("addForm").onsubmit = e=>{
   e.preventDefault();
-  const date = $("fDate").value, value = parseInt($("fVal").value, 10);
-  if(!date || isNaN(value)) return;
+  const date = $("fDate").value;
+  const total = parseInt($("fTotal").value, 10);
+  const value = parseInt($("fVal").value, 10);
+  if(!date || isNaN(total) || isNaN(value)) return;
   S.records = S.records.filter(r=> r.date !== date);
-  S.records.push({date, value});
-  save(); render(); e.target.reset();
+  S.records.push({date, total, value});
+  save(); render(); e.target.reset(); $("fDate").value = new Date().toISOString().slice(0,10);
 };
 $("exportBtn").onclick = ()=>{
   const blob = new Blob([JSON.stringify(S, null, 2)], {type:"application/json"});
