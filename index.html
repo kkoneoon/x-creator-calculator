@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>X 创作者收益 · 曝光计算器</title>
+<style>
+  :root{
+    --bg:#0b0f0c; --card:#131a15; --line:#233028; --tx:#e8f0ea; --mut:#8fa596;
+    --grn:#22c55e; --grn2:#16a34a; --red:#f87171;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{background:var(--bg); color:var(--tx); font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif; padding:20px 14px 48px;}
+  .wrap{max-width:760px; margin:0 auto;}
+  h1{font-size:22px; font-weight:800; margin-bottom:4px;}
+  .sub{color:var(--mut); font-size:13px; margin-bottom:18px;}
+  .card{background:var(--card); border:1px solid var(--line); border-radius:16px; padding:18px; margin-bottom:14px;}
+  .big{font-size:40px; font-weight:800; color:var(--grn); line-height:1.1;}
+  .big small{font-size:16px; color:var(--mut); font-weight:600;}
+  .bar{height:12px; background:#1c2620; border-radius:99px; overflow:hidden; margin:12px 0 6px;}
+  .bar>i{display:block; height:100%; background:linear-gradient(90deg,var(--grn2),var(--grn)); width:0%;}
+  .grid{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+  .stat{background:#0e140f; border:1px solid var(--line); border-radius:12px; padding:12px;}
+  .stat b{display:block; font-size:20px; margin-top:2px;}
+  .stat span{font-size:12px; color:var(--mut);}
+  .gates{display:grid; grid-template-columns:1fr 1fr; gap:8px;}
+  .gate{border:1px solid var(--line); border-radius:12px; padding:10px 12px; font-size:14px; cursor:pointer; user-select:none; background:#0e140f;}
+  .gate.on{border-color:var(--grn2); color:var(--grn);}
+  .gate small{display:block; color:var(--mut); font-size:12px; margin-top:2px;}
+  form{display:flex; gap:8px; flex-wrap:wrap;}
+  input,button{font:inherit; border-radius:10px; border:1px solid var(--line); background:#0e140f; color:var(--tx); padding:10px 12px;}
+  input[type=date]{min-width:150px;} input[type=number]{width:150px;}
+  button{background:var(--grn2); border-color:var(--grn2); color:#fff; font-weight:700; cursor:pointer;}
+  button.ghost{background:transparent; color:var(--mut);}
+  table{width:100%; border-collapse:collapse; font-size:14px; margin-top:10px;}
+  th,td{padding:8px 6px; border-bottom:1px solid var(--line); text-align:right;}
+  th:first-child,td:first-child{text-align:left;}
+  .pos{color:var(--grn);} .neg{color:var(--red);}
+  canvas{width:100%; height:180px;}
+  .row{display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;}
+  .hint{font-size:12px; color:var(--mut); margin-top:8px; line-height:1.6;}
+  details summary{cursor:pointer; color:var(--mut); font-size:13px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>X 创作者收益 · 曝光计算器</h1>
+  <p class="sub">追踪「90 天内 50 万次认证用户主页时间线曝光」这道门槛：每日增量、剩余缺口、所需日均、预计达标日。</p>
+
+  <div class="card">
+    <div class="big"><span id="cur">0</span> <small>/ <span id="goalLbl">500,000</span></small></div>
+    <div class="bar"><i id="barFill"></i></div>
+    <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--mut)">
+      <span>进度 <b id="pct" style="color:var(--tx)">0%</b></span>
+      <span>还差 <b id="remain" style="color:var(--tx)">—</b></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="grid">
+      <div class="stat"><span>今日增量</span><b id="todayInc">—</b></div>
+      <div class="stat"><span>近 7 天日均增量</span><b id="avg7">—</b></div>
+      <div class="stat"><span>达标所需日均（剩余窗口）</span><b id="needDaily">—</b></div>
+      <div class="stat"><span>按当前速度预计达标</span><b id="eta">—</b></div>
+    </div>
+    <p class="hint">口径提醒：这道门槛只统计<b>原创帖子</b>被<b>认证用户</b>在<b>主页时间线</b>看到的曝光，回复不计入。</p>
+  </div>
+
+  <div class="card">
+    <h3 style="margin-bottom:10px">四道门槛</h3>
+    <div class="gates" id="gates"></div>
+  </div>
+
+  <div class="card">
+    <h3 style="margin-bottom:10px">累计曝光走势</h3>
+    <canvas id="chart" width="700" height="180"></canvas>
+  </div>
+
+  <div class="card">
+    <h3 style="margin-bottom:10px">记一笔</h3>
+    <form id="addForm">
+      <input type="date" id="fDate" required>
+      <input type="number" id="fVal" min="0" step="1" placeholder="当日累计曝光" required>
+      <button type="submit">添加</button>
+    </form>
+    <table>
+      <thead><tr><th>日期</th><th>累计曝光</th><th>当日增量</th><th></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div class="row">
+      <button class="ghost" id="exportBtn" type="button">导出 JSON</button>
+      <button class="ghost" id="resetBtn" type="button">清空重填</button>
+    </div>
+    <details style="margin-top:12px">
+      <summary>设置（目标 / 窗口起始日）</summary>
+      <div class="row">
+        <input type="number" id="setGoal" min="1" step="1000">
+        <input type="date" id="setStart">
+        <button id="saveSet" type="button">保存设置</button>
+      </div>
+      <p class="hint">窗口长度固定 90 天。所需日均 = 剩余缺口 ÷ 窗口剩余天数。</p>
+    </details>
+  </div>
+
+  <p class="hint">数据只保存在你自己的浏览器里（localStorage），不上传任何服务器。示例数据为演示用，可在「清空重填」后录入你自己的数字。</p>
+</div>
+
+<script>
+const KEY = "x-creator-calculator-v1";
+const GATES = [
+  ["Premium 已订阅", "Basic 不算，需 Premium / Premium+"],
+  ["年满 18 岁", "账号年龄要求"],
+  ["认证粉丝 ≥ 500", "关注你的认证用户数量"],
+  ["90 天曝光 ≥ 50 万", "仅原创帖 · 认证用户 · 主页时间线"]
+];
+// 演示用示例数据（非真实记录）
+const DEMO = [
+  {date:"2026-01-01", value:1200},
+  {date:"2026-01-02", value:2100},
+  {date:"2026-01-03", value:3500},
+  {date:"2026-01-04", value:4700}
+];
+let S = load();
+function load(){
+  try{ const s = JSON.parse(localStorage.getItem(KEY)); if(s) return s; }catch(e){}
+  return {goal:500000, start: DEMO[0].date, gates:[true,true,true,false], records: DEMO.slice()};
+}
+function save(){ localStorage.setItem(KEY, JSON.stringify(S)); }
+const fmt = n => Math.round(n).toLocaleString("en-US");
+const $ = id => document.getElementById(id);
+
+function render(){
+  const recs = S.records.slice().sort((a,b)=> a.date < b.date ? -1 : 1);
+  const cur = recs.length ? recs[recs.length-1].value : 0;
+  $("cur").textContent = fmt(cur);
+  $("goalLbl").textContent = fmt(S.goal);
+  const pct = S.goal ? cur / S.goal * 100 : 0;
+  $("pct").textContent = pct.toFixed(2) + "%";
+  $("barFill").style.width = Math.min(100, pct) + "%";
+  $("remain").textContent = fmt(Math.max(0, S.goal - cur));
+
+  // increments
+  const incs = recs.map((r,i)=> ({date:r.date, inc: i===0 ? null : r.value - recs[i-1].value}));
+  const last = incs.length ? incs[incs.length-1].inc : null;
+  $("todayInc").textContent = last===null ? "—" : (last>=0?"+":"") + fmt(last);
+  $("todayInc").className = last===null ? "" : (last>=0 ? "pos":"neg");
+  const recent = incs.slice(-7).filter(x=>x.inc!==null);
+  const avg7 = recent.length ? recent.reduce((s,x)=>s+x.inc,0)/recent.length : null;
+  $("avg7").textContent = avg7===null ? "—" : fmt(avg7);
+
+  // window math
+  const start = new Date(S.start + "T00:00:00");
+  const today = new Date(); today.setHours(0,0,0,0);
+  const dayMs = 86400000;
+  const elapsed = Math.max(1, Math.floor((today - start)/dayMs) + 1);
+  const leftDays = Math.max(0, 90 - elapsed);
+  const remain = Math.max(0, S.goal - cur);
+  $("needDaily").textContent = remain===0 ? "已达标 🎉" : (leftDays>0 ? fmt(remain/leftDays) : "窗口已结束");
+  if(remain===0) $("eta").textContent = "已达标 🎉";
+  else if(avg7 && avg7>0){
+    const d = new Date(today.getTime() + Math.ceil(remain/avg7)*dayMs);
+    $("eta").textContent = d.toISOString().slice(0,10);
+  } else $("eta").textContent = "—";
+
+  // gates
+  $("gates").innerHTML = GATES.map((g,i)=>
+    `<div class="gate ${S.gates[i]?"on":""}" data-i="${i}">${S.gates[i]?"✅":"⬜"} ${g[0]}<small>${g[1]}</small></div>`).join("");
+  document.querySelectorAll(".gate").forEach(el=> el.onclick = ()=>{ S.gates[+el.dataset.i] = !S.gates[+el.dataset.i]; save(); render(); });
+
+  // table
+  $("rows").innerHTML = recs.slice().reverse().map((r)=>{
+    const i = recs.indexOf(r);
+    const inc = i===0 ? null : r.value - recs[i-1].value;
+    return `<tr><td>${r.date}</td><td>${fmt(r.value)}</td>
+      <td class="${inc===null?"":(inc>=0?"pos":"neg")}">${inc===null?"—":(inc>=0?"+":"")+fmt(inc)}</td>
+      <td><a href="#" data-del="${r.date}" style="color:var(--mut)">删除</a></td></tr>`;
+  }).join("");
+  document.querySelectorAll("[data-del]").forEach(a=> a.onclick = e=>{
+    e.preventDefault();
+    S.records = S.records.filter(r=> r.date !== a.dataset.del); save(); render();
+  });
+
+  drawChart(recs);
+  $("setGoal").value = S.goal; $("setStart").value = S.start;
+}
+
+function drawChart(recs){
+  const c = $("chart"), ctx = c.getContext("2d");
+  ctx.clearRect(0,0,c.width,c.height);
+  if(recs.length < 2){ ctx.fillStyle = "#8fa596"; ctx.font = "14px system-ui"; ctx.fillText("再记一天就有走势图了", 16, 30); return; }
+  const max = Math.max(S.goal, ...recs.map(r=>r.value)) * 1.05;
+  const X = i => 30 + i * (c.width-50) / (recs.length-1);
+  const Y = v => c.height - 24 - (v/max) * (c.height-44);
+  // goal line
+  ctx.strokeStyle = "#3a4a3f"; ctx.setLineDash([5,5]);
+  ctx.beginPath(); ctx.moveTo(30, Y(S.goal)); ctx.lineTo(c.width-20, Y(S.goal)); ctx.stroke();
+  ctx.setLineDash([]); ctx.fillStyle = "#8fa596"; ctx.font = "12px system-ui";
+  ctx.fillText("目标 " + fmt(S.goal), 34, Y(S.goal) - 6);
+  // line
+  ctx.strokeStyle = "#22c55e"; ctx.lineWidth = 2.5; ctx.beginPath();
+  recs.forEach((r,i)=> i===0 ? ctx.moveTo(X(i), Y(r.value)) : ctx.lineTo(X(i), Y(r.value)));
+  ctx.stroke();
+  ctx.fillStyle = "#22c55e";
+  recs.forEach((r,i)=>{ ctx.beginPath(); ctx.arc(X(i), Y(r.value), 3.5, 0, 7); ctx.fill(); });
+}
+
+$("addForm").onsubmit = e=>{
+  e.preventDefault();
+  const date = $("fDate").value, value = parseInt($("fVal").value, 10);
+  if(!date || isNaN(value)) return;
+  S.records = S.records.filter(r=> r.date !== date);
+  S.records.push({date, value});
+  save(); render(); e.target.reset();
+};
+$("exportBtn").onclick = ()=>{
+  const blob = new Blob([JSON.stringify(S, null, 2)], {type:"application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = "x-creator-calculator-data.json"; a.click();
+};
+$("resetBtn").onclick = ()=>{ if(confirm("清空全部记录？")){ S.records = []; save(); render(); } };
+$("saveSet").onclick = ()=>{
+  const g = parseInt($("setGoal").value, 10);
+  if(g > 0) S.goal = g;
+  if($("setStart").value) S.start = $("setStart").value;
+  save(); render();
+};
+$("fDate").value = new Date().toISOString().slice(0,10);
+render();
+</script>
+</body>
+</html>
