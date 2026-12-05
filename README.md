@@ -34,6 +34,10 @@
 
 仓库里的初始数据是**演示用示例数据**，点「清空重填」后录入你自己的数字即可。
 
+## 作者
+
+kkoneoon（Joker小大王）
+
 ## License
 
 MIT — 见 [LICENSE](./LICENSE)。
